@@ -2,8 +2,8 @@
 
 # RustWallhub
 
-**别把收藏只留在硬盘里——收进库、备份到云，才算持久化。**  
-**Don't keep your collection on just one drive — local library plus cloud backup. That's persistence.**
+**喜欢就收进来，云端替你留一份。帖子没了、硬盘坏了，图还在。**  
+**Save what you love. Keep a copy in your own cloud. When posts vanish or drives die, your wallpapers stay.**
 
 硬盘会坏、原帖会 404、系统会重装——本地收集库落盘入库，原图再自动备份到你自己的 OSS 云，每一张收藏都有第二个家。  
 Drives fail, posts 404, systems get wiped — your Collection library persists locally and backs up originals to your own OSS bucket, giving every piece you keep a second home.
