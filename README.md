@@ -2,11 +2,11 @@
 
 # RustWallhub
 
-**尽管囤，丢一张算我输。**  
-**Hoard away. Lose one — dinner's on me.**
+**信壁纸不会丢，是唯心主义；把它收进云里，是唯物主义。**  
+**Trusting your wallpapers won't vanish is idealism. Backing them up is materialism.**
 
-专治「这张神图我明明存过，它到底去哪了？」——本地收集库 + 你自己的 OSS 私有云粮仓，收进来的每一张都有退路。  
-Built for wallpaper hoarders: a local Collection vault backed by your own OSS bucket, so every treasure you keep has a way home.
+一份「无所乐观的希望」：收进本地收集库，自动备份到你自己的 OSS——原帖 404、硬盘暴毙、重装系统，都休想弄丢你收下的宝贝。  
+Hope without optimism, applied to pixels: collect locally and back up to your own OSS bucket — 404s, dead drives, and wiped systems don't get the final word.
 
 ![Tauri](https://img.shields.io/badge/Tauri-2.13-24C8DB?logo=tauri&logoColor=white)
 ![Rust](https://img.shields.io/badge/Rust-nightly-orange?logo=rust&logoColor=white)
