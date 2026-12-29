@@ -1,6 +1,6 @@
 [package]
 name = "rustwallhub"
-version = "2.12.1"
+version = "2.13.0"
 description = "A Tauri App"
 authors = ["you"]
 edition = "2021"
@@ -61,3 +61,15 @@ lto = "thin"
 codegen-units = 1
 strip = true
 opt-level = 3
+# Cargo 1.101 稳定：清理二进制/宏里的构建机绝对路径（如 C:\Users\<name>），兼顾隐私与可复现构建。
+trim-paths = "object"
+
+# 仅把第三方依赖的 dev 优化级别提到 1：image 解码/serde 在 opt-level=0 下极慢，
+# 业务 crate 保持 0 以便调试断点；编译耗时增幅远小于 opt-level=2。
+# 开发模式关闭 CodeView 调试节生成：实测 rust-lld 下 PDB 从 85 MB 缩至约 23 MB，target 从 2.39 GiB 降至约 1.77 GiB。
+# 代价：panic 回溯不带源码行号（仍有函数名）；需要行号/调试时改用内置完整调试 profile：cargo test --profile debug。
+[profile.dev]
+debug = 0
+
+[profile.dev.package."*"]
+opt-level = 1
