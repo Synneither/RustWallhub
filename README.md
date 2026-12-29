@@ -2,11 +2,11 @@
 
 # RustWallhub
 
-**把乐观留给诗人，把壁纸留给自己。**  
-**Leave optimism to the poets. Keep your wallpapers for yourself.**
+**别把收藏留在内存里——落盘、入库、上云，才算持久化。**  
+**Don't keep your collection in RAM — disk, database, and cloud. That's persistence.**
 
-本地收进收集库，原图自动备进你自己的 OSS 云——硬盘坏了、原帖 404 了、系统重装了，你收藏的宝贝照样完整抱回来。  
-Collected locally, backed up automatically to your own OSS bucket — dead drives, 404 posts, fresh OS installs: your favorite wallpapers come home intact.
+硬盘会坏、原帖会 404、系统会重装——本地收集库落盘入库，原图再自动备份到你自己的 OSS 云，每一张收藏都有第二个家。  
+Drives fail, posts 404, systems get wiped — your Collection library persists locally and backs up originals to your own OSS bucket, giving every piece you keep a second home.
 
 ![Tauri](https://img.shields.io/badge/Tauri-2.13-24C8DB?logo=tauri&logoColor=white)
 ![Rust](https://img.shields.io/badge/Rust-nightly-orange?logo=rust&logoColor=white)
