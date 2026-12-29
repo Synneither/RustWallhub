@@ -2,11 +2,11 @@
 
 # RustWallhub
 
-**信壁纸不会丢，是唯心主义；把它收进云里，是唯物主义。**  
-**Trusting your wallpapers won't vanish is idealism. Backing them up is materialism.**
+**乐观主义者相信原帖不会 404。我们不赌，我们备份。**  
+**Optimists believe the original post won't 404. We don't gamble — we back up.**
 
-一份「无所乐观的希望」：收进本地收集库，自动备份到你自己的 OSS——原帖 404、硬盘暴毙、重装系统，都休想弄丢你收下的宝贝。  
-Hope without optimism, applied to pixels: collect locally and back up to your own OSS bucket — 404s, dead drives, and wiped systems don't get the final word.
+一份属于收藏党的「无所乐观的希望」：本地收集库 + 你自己的 OSS 云备份，帖子没了、盘挂了，宝贝照样找得回来。  
+*Hope without optimism*, for wallpaper hoarders: a local Collection library plus private backups in your own OSS bucket — dead drives and 404s don't get the last laugh.
 
 ![Tauri](https://img.shields.io/badge/Tauri-2.13-24C8DB?logo=tauri&logoColor=white)
 ![Rust](https://img.shields.io/badge/Rust-nightly-orange?logo=rust&logoColor=white)
