@@ -5,8 +5,8 @@
 **把乐观留给诗人，把壁纸留给自己。**  
 **Leave optimism to the poets. Keep your wallpapers for yourself.**
 
-特里·伊格尔顿写过一本《无所乐观的希望》——放在壁纸身上就一句话：本地收进收集库，再自动备份到你自己的 OSS 云，帖子删了、硬盘挂了，宝贝照样找得回来。  
-Terry Eagleton wrote *Hope without Optimism*. For wallpapers, it comes down to this: collect locally and back up to your own OSS cloud — deleted posts and dead drives don't get the last laugh.
+本地收进收集库，原图自动备进你自己的 OSS 云——硬盘坏了、原帖 404 了、系统重装了，你收藏的宝贝照样完整抱回来。  
+Collected locally, backed up automatically to your own OSS bucket — dead drives, 404 posts, fresh OS installs: your favorite wallpapers come home intact.
 
 ![Tauri](https://img.shields.io/badge/Tauri-2.13-24C8DB?logo=tauri&logoColor=white)
 ![Rust](https://img.shields.io/badge/Rust-nightly-orange?logo=rust&logoColor=white)
