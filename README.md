@@ -2,11 +2,11 @@
 
 # RustWallhub
 
-**乐观主义者相信原帖不会 404。我们不赌，我们备份。**  
-**Optimists believe the original post won't 404. We don't gamble — we back up.**
+**把乐观留给诗人，把壁纸留给自己。**  
+**Leave optimism to the poets. Keep your wallpapers for yourself.**
 
-一份属于收藏党的「无所乐观的希望」：本地收集库 + 你自己的 OSS 云备份，帖子没了、盘挂了，宝贝照样找得回来。  
-*Hope without optimism*, for wallpaper hoarders: a local Collection library plus private backups in your own OSS bucket — dead drives and 404s don't get the last laugh.
+特里·伊格尔顿写过一本《无所乐观的希望》——放在壁纸身上就一句话：本地收进收集库，再自动备份到你自己的 OSS 云，帖子删了、硬盘挂了，宝贝照样找得回来。  
+Terry Eagleton wrote *Hope without Optimism*. For wallpapers, it comes down to this: collect locally and back up to your own OSS cloud — deleted posts and dead drives don't get the last laugh.
 
 ![Tauri](https://img.shields.io/badge/Tauri-2.13-24C8DB?logo=tauri&logoColor=white)
 ![Rust](https://img.shields.io/badge/Rust-nightly-orange?logo=rust&logoColor=white)
