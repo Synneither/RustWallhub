@@ -49,36 +49,47 @@ pub struct OrphanFile {
 #[tauri::command]
 pub async fn list_database_images(
     state: tauri::State<'_, AppState>,
-    source: Source,
+    source: String,
     limit: i64,
     offset: i64,
 ) -> Result<Vec<db::ImageRecord>, AppError> {
     log::info!(
-        "[CMD] list_database_images: source={:?}, limit={}, offset={}",
+        "[CMD] list_database_images: source={}, limit={}, offset={}",
         source,
         limit,
         offset
     );
+    let limit = limit.clamp(1, 500);
+    let offset = offset.max(0);
     let config = crate::state::load_config(&state)?;
-    run_blocking(move || match source {
-        Source::Wallhaven => {
+    run_blocking(move || match source.as_str() {
+        "wallhaven" => {
             db::get_wallhaven_images(&config.wallhaven_db_path, limit, offset).map_err(AppError::Db)
         }
-        Source::Reddit => {
+        "reddit" => {
             db::get_reddit_images(&config.reddit_db_path, limit, offset).map_err(AppError::Db)
         }
-        Source::All => {
-            // 两库合并分页：通过 ATTACH + UNION ALL 在数据库层合并排序分页。
-            // 旧实现"各取 limit+offset 条再应用层切片"的代价随 offset 线性增长
-            // （深翻页时要把近 2 万条记录读进内存再深拷贝），这里改成 O(limit)。
+        "custom" => {
+            db::get_custom_images_paged(&config.custom_db_path, limit, offset).map_err(AppError::Db)
+        }
+        "all" => if !config.custom_db_path.is_empty() && db::db_exists(&config.custom_db_path) {
+            db::get_all_three_images_paged(
+                &config.wallhaven_db_path,
+                &config.reddit_db_path,
+                &config.custom_db_path,
+                limit,
+                offset,
+            )
+        } else {
             db::get_all_images_paged(
                 &config.wallhaven_db_path,
                 &config.reddit_db_path,
                 limit,
                 offset,
             )
-            .map_err(AppError::Db)
         }
+        .map_err(AppError::Db),
+        other => Err(AppError::Other(format!("未知记录来源: {other}"))),
     })
     .await
 }

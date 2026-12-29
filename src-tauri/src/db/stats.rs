@@ -3,7 +3,7 @@
 //! 统计结果有短缓存（写入操作会主动失效），外部改动最多 `STATS_CACHE_TTL_SECS` 秒后可见。
 
 use super::{
-    dir_listing, invalidate_stats, with_cached_connection, DbStats, DirListing, STATS_CACHE,
+    dir_listing, invalidate_stats, stats_cache, with_cached_connection, DbStats, DirListing,
     STATS_CACHE_TTL_SECS,
 };
 use rusqlite::Result as SqlResult;
@@ -23,12 +23,10 @@ const SQL_PARAM_CHUNK: usize = 250;
 /// 现在只靠两条规则：TTL 到期，或写操作主动调用 `invalidate_stats`。
 pub fn get_db_stats(db_path: &str, save_dir: &str) -> SqlResult<DbStats> {
     let key = (db_path.to_string(), save_dir.to_string());
-    if let Some(cache) = STATS_CACHE.get() {
-        if let Ok(cache) = cache.lock() {
-            if let Some((cached_at, stats)) = cache.get(&key) {
-                if cached_at.elapsed().as_secs() < STATS_CACHE_TTL_SECS {
-                    return Ok(stats.clone());
-                }
+    if let Ok(cache) = stats_cache().lock() {
+        if let Some((cached_at, stats)) = cache.get(&key) {
+            if cached_at.elapsed().as_secs() < STATS_CACHE_TTL_SECS {
+                return Ok(stats.clone());
             }
         }
     }
@@ -46,10 +44,8 @@ pub fn get_db_stats(db_path: &str, save_dir: &str) -> SqlResult<DbStats> {
         love,
         dislike: missing,
     };
-    if let Some(cache) = STATS_CACHE.get() {
-        if let Ok(mut cache) = cache.lock() {
-            cache.insert(key, (Instant::now(), stats.clone()));
-        }
+    if let Ok(mut cache) = stats_cache().lock() {
+        cache.insert(key, (Instant::now(), stats.clone()));
     }
     log::info!(
         "[DB] get_db_stats({}): {:?} (missing by file existence)",

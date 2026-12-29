@@ -519,7 +519,7 @@ onBeforeUnmount(() => {
   gap: var(--space-3);
   margin: 0 calc(-1 * var(--space-8));
   padding: var(--space-2) var(--space-8);
-  background: var(--surface-deep);
+  background: var(--surface-base);
   border-top: 1px solid var(--border-subtle);
 }
 /* 跳页输入框 */
@@ -534,7 +534,7 @@ onBeforeUnmount(() => {
   padding: 2px var(--space-2);
   border: var(--border-card);
   border-radius: var(--radius-sm);
-  background: var(--surface-elevated);
+  background: var(--surface-card);
   color: var(--text-primary);
   font: inherit;
   font-size: 0.8125rem;

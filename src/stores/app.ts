@@ -18,6 +18,7 @@ import {
   initDatabases,
   onDownloadComplete,
   onDownloadProgress,
+  onCustomLibraryChanged,
   onImageDownloaded,
   onSettingsChanged,
   onSyncCompleted,
@@ -102,7 +103,12 @@ export const appState = reactive({
 
   /* 图库缓存失效计数：settings-changed 后 +1，图库据此重载 */
   galleryEpoch: 0,
+  /* 收集库变更计数：本地写入或备份完成后 +1，驱动数据库页局部刷新 */
+  customEpoch: 0,
 });
+
+/** 跨页跳转图库时指定要打开的来源 Tab（如从仪表盘直接打开「收集」）。 */
+export const galleryTabRequest = shallowRef<string | null>(null);
 
 /* ── 派生 ── */
 export const dbReady = computed(() => {
@@ -250,6 +256,16 @@ let listenersRegistered = false;
 
 /** 多个下载任务可能几乎同时完成；统计刷新与图库重载合并到 400ms 后执行一次。 */
 let postDownloadTimer: ReturnType<typeof setTimeout> | null = null;
+let customChangedTimer: ReturnType<typeof setTimeout> | null = null;
+function scheduleCustomRefresh() {
+  if (customChangedTimer) clearTimeout(customChangedTimer);
+  customChangedTimer = setTimeout(() => {
+    customChangedTimer = null;
+    void refreshStats();
+    appState.customEpoch++;
+  }, 200);
+}
+
 function schedulePostDownloadRefresh() {
   if (postDownloadTimer) clearTimeout(postDownloadTimer);
   postDownloadTimer = setTimeout(() => {
@@ -309,6 +325,10 @@ export async function registerGlobalListeners() {
       appState.galleryEpoch++;
     }),
 
+    onCustomLibraryChanged(() => {
+      scheduleCustomRefresh();
+    }),
+
     onUpdateAvailable((info) => {
       appState.update.info = info;
     }),
@@ -342,6 +362,10 @@ export async function registerGlobalListeners() {
 
 /** 解绑全部全局监听器并复位注册标志（HMR / 卸载时调用）。 */
 export function unregisterGlobalListeners() {
+  if (customChangedTimer) {
+    clearTimeout(customChangedTimer);
+    customChangedTimer = null;
+  }
   for (const unlisten of unlistenFns.splice(0)) unlisten();
   listenersRegistered = false;
 }

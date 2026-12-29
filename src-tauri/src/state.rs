@@ -353,6 +353,7 @@ pub fn allow_config_asset_dirs(app: &tauri::AppHandle, config: &AppConfig) {
     allow_asset_dir(app, &config.wallhaven_save_dir);
     allow_asset_dir(app, &config.reddit_save_dir);
     allow_asset_dir(app, &config.thumbnails_dir);
+    allow_asset_dir(app, &config.custom_save_dir);
 }
 
 /// 把**单个文件**加进 asset 协议白名单。

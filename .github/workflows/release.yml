@@ -26,7 +26,7 @@ jobs:
       - uses: actions/checkout@v7
 
       - name: Install Rust
-        uses: dtolnay/rust-toolchain@stable
+        uses: dtolnay/rust-toolchain@nightly
 
       - name: Install system dependencies (Tauri)
         if: matrix.platform == 'ubuntu-24.04'
@@ -69,11 +69,11 @@ jobs:
           releaseBody: |
             ## RustWallhub ${{ github.event_name == 'push' && github.ref_name || 'CI 测试构建' }}
 
-            从 Wallhaven 和 Reddit 下载动漫壁纸的桌面管理器。
+            支持 Wallhaven / Reddit 壁纸下载与本地「收集库」管理、阿里云 OSS 原图备份与恢复的桌面壁纸管理器。
 
             ### 下载
             - Linux: 下载 `*.AppImage` 或 `*.deb` 安装
-            - Windows: 下载 `*.msi` 或 `*-setup.exe` 安装
+            - Windows: 下载 `*-setup.exe`（NSIS）或 `*.msi` 安装
 
             ### 自动更新
             开启「设置 → 高级设置 → 启动时自动检查更新」后，应用会自动检测新版本。

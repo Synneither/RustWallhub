@@ -49,6 +49,7 @@ let hasActivated = false;
 // listOrphanFiles），大图库下代价明显，所以只在数据真的变了时才重扫：
 // 切回本页时若 epoch 没变，就沿用已有列表，不再打一次全盘 IO。
 let lastLoadedEpoch = -1;
+let lastLoadedCustomEpoch = 0;
 // reloadAll 的竞态守卫：onMounted 与 onActivated 可能挨得极近，
 // 后发起的请求完成时可能覆盖先完成的结果，用序号保证只认最后一次。
 let reloadSeq = 0;
@@ -63,7 +64,10 @@ onActivated(() => {
   viewActive = true;
   // 首次挂载时 onActivated 紧跟 onMounted 触发，跳过那一次避免重复加载；
   // 之后每次从其他页面切回来，仅在数据确实变化（epoch 不同）时才全量重扫。
-  if (hasActivated && lastLoadedEpoch !== appState.galleryEpoch) reloadAll();
+  if (hasActivated) {
+    if (lastLoadedEpoch !== appState.galleryEpoch) reloadAll();
+    else if (lastLoadedCustomEpoch !== appState.customEpoch) void refreshCustomLight();
+  }
   hasActivated = true;
 });
 onDeactivated(() => {
@@ -75,6 +79,19 @@ watch(
     if (viewActive) reloadAll();
   },
 );
+
+watch(
+  () => appState.customEpoch,
+  () => {
+    if (viewActive) void refreshCustomLight();
+  },
+);
+
+/** 收集库变更只重取统计与当前页记录，不跑缺失/孤儿全盘目录扫描。 */
+async function refreshCustomLight() {
+  await Promise.all([refreshStats(), recordBrowser.value?.load()]);
+  lastLoadedCustomEpoch = appState.customEpoch;
+}
 
 async function pickDbDir() {
   try {
@@ -150,6 +167,7 @@ async function reloadAll() {
     await refreshStats();
     await recordBrowser.value?.load();
     lastLoadedEpoch = appState.galleryEpoch;
+    lastLoadedCustomEpoch = appState.customEpoch;
   } catch (e) {
     if (seq !== reloadSeq) return;
     toastError(e);
@@ -336,7 +354,7 @@ const tab = ref<"missing" | "orphan" | "records">("missing");
         <v-text-field
           v-model="dbDir"
           label="数据库目录"
-          hint="两个数据库文件路径由该目录派生"
+          hint="三个数据库文件路径由该目录派生（Wallhaven / Reddit / 收集库）"
           persistent-hint
           :rules="[requiredRule]"
           class="settings-field"
@@ -351,6 +369,7 @@ const tab = ref<"missing" | "orphan" | "records">("missing");
             size="16"
             :color="appState.dbStatus?.wallhaven_exists ? 'success' : 'warning'"
           />
+          <span class="text-caption db-path-row__tag">Wallhaven</span>
           <span class="text-caption db-path-row__path">{{ appState.dbStatus?.wallhaven_path ?? "-" }}</span>
         </div>
         <div class="db-path-row">
@@ -359,7 +378,18 @@ const tab = ref<"missing" | "orphan" | "records">("missing");
             size="16"
             :color="appState.dbStatus?.reddit_exists ? 'success' : 'warning'"
           />
+          <span class="text-caption db-path-row__tag">Reddit</span>
           <span class="text-caption db-path-row__path">{{ appState.dbStatus?.reddit_path ?? "-" }}</span>
+        </div>
+        <div class="db-path-row" title="首次导入或扫描收集目录时自动创建">
+          <v-icon
+            :icon="appState.dbStatus?.custom_exists ? 'mdi-check-circle' : 'mdi-database-clock-outline'"
+            size="16"
+            :color="appState.dbStatus?.custom_exists ? 'success' : undefined"
+          />
+          <span class="text-caption db-path-row__tag">收集库</span>
+          <span class="text-caption db-path-row__path">{{ appState.dbStatus?.custom_path ?? "-" }}</span>
+          <span v-if="!appState.dbStatus?.custom_exists" class="text-caption db-path-row__lazy">（首次导入/扫描时创建）</span>
         </div>
       </div>
       <div v-if="!dbReady">
@@ -381,6 +411,7 @@ const tab = ref<"missing" | "orphan" | "records">("missing");
       <div class="db-stats">
         <StatPanel source="wallhaven" :stats="appState.stats?.wallhaven ?? null" :loading="!appState.stats" class="animate-in stagger-1" />
         <StatPanel source="reddit" :stats="appState.stats?.reddit ?? null" :loading="!appState.stats" class="animate-in stagger-2" />
+        <StatPanel source="custom" :stats="appState.stats?.custom ?? null" :loading="!appState.stats" class="animate-in stagger-3" />
       </div>
 
       <ProgressCard source="wallhaven" title="Wallhaven 补下载" />
@@ -530,6 +561,8 @@ const tab = ref<"missing" | "orphan" | "records">("missing");
 </template>
 
 <style scoped>
+.db-path-row__tag { min-width: 76px; color: var(--text-secondary); flex: none; }
+.db-path-row__lazy { opacity: 0.65; flex: none; }
 .dir-field {
   display: flex;
   gap: var(--space-3);
@@ -555,7 +588,7 @@ const tab = ref<"missing" | "orphan" | "records">("missing");
 }
 .db-stats {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
   gap: var(--space-4);
 }
 </style>

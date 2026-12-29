@@ -6,11 +6,11 @@
 
 :root {
   /* ── Surface 层级（中性灰，不偏蓝） ── */
-  --surface-deep: #0c0c0d;
-  --surface-base: #141416;
-  --surface-card: #1a1a1d;
-  --surface-elevated: #232327;
-  --surface-hover: #2a2a2e;
+  --surface-deep: #0e0e10;
+  --surface-base: #131316;
+  --surface-card: #1a1a1e;
+  --surface-elevated: #232329;
+  --surface-hover: #2c2c33;
 
   /* ── 强调色（克制使用） ── */
   --accent-primary: #3b82f6;
@@ -28,14 +28,14 @@
   --preview-surface: #1b1b1e;
 
   /* ── 文本 ── */
-  --text-primary: #e8e8ea;
-  --text-secondary: #909094;
-  --text-tertiary: #5a5a5e;
-  --text-disabled: #3a3a3e;
+  --text-primary: #ececef;
+  --text-secondary: #a1a1aa;
+  --text-tertiary: #8e8e99;
+  --text-disabled: #52525b;
 
   /* ── 边框 ── */
-  --border-subtle: #252528;
-  --border-default: #333337;
+  --border-subtle: #26262b;
+  --border-default: #35353c;
   --border-card: 1px solid rgba(255, 255, 255, 0.06);
   --border-active: 1px solid rgba(59, 130, 246, 0.3);
 
@@ -61,24 +61,24 @@
 
 /* ── Light 主题 ── */
 [data-theme="light"] {
-  --surface-deep: #e8e6e1;
-  --surface-base: #f0eee9;
-  --surface-card: #faf9f7;
+  --surface-deep: #ebe8e1;
+  --surface-base: #f3f1ec;
+  --surface-card: #fbfaf8;
   --surface-elevated: #ffffff;
-  --surface-hover: #f3f1ec;
+  --surface-hover: #ece9e2;
 
   --accent-primary: #2563eb;
   --accent-primary-hover: #3b82f6;
   --accent-primary-dim: rgba(37, 99, 235, 0.08);
 
-  --text-primary: #1a1a1c;
-  --text-secondary: #5a5a5e;
-  --text-tertiary: #909094;
-  --text-disabled: #c0c0c4;
+  --text-primary: #18181b;
+  --text-secondary: #52525b;
+  --text-tertiary: #6a6a70;
+  --text-disabled: #a1a1aa;
 
-  --border-subtle: #e0ddd8;
-  --border-default: #cccac4;
-  --border-card: 1px solid rgba(0, 0, 0, 0.07);
+  --border-subtle: #e6e3dc;
+  --border-default: #d4d1c9;
+  --border-card: 1px solid rgba(24, 24, 27, 0.07);
   --border-active: 1px solid rgba(37, 99, 235, 0.3);
 
   --shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.04);
@@ -91,7 +91,7 @@ html {
   transition: background-color 0.3s ease;
 }
 body {
-  font-family: 'Space Grotesk', system-ui, -apple-system, sans-serif;
+  font-family: 'Space Grotesk', 'Segoe UI', 'Microsoft YaHei UI', 'PingFang SC', system-ui, sans-serif;
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
   background-color: var(--surface-base);
@@ -143,12 +143,8 @@ body {
 .data-panel {
   background: var(--surface-card) !important;
   border: var(--border-card) !important;
-  border-left: 2px solid var(--accent-primary) !important;
   box-shadow: var(--shadow-sm);
   overflow: hidden;
-}
-.progress-panel {
-  border-left: 2px solid var(--accent-primary) !important;
 }
 
 /* ── 数据统计数字 ── */
@@ -160,17 +156,16 @@ body {
   line-height: 1;
 }
 .text-heading {
-  font-family: 'Rajdhani', 'Space Grotesk', system-ui, sans-serif;
+  font-family: 'Space Grotesk', 'Segoe UI', 'Microsoft YaHei UI', 'PingFang SC', sans-serif;
   font-size: 1.125rem;
   font-weight: 600;
   line-height: 1.3;
 }
 .text-label {
-  font-family: 'Rajdhani', 'Space Grotesk', system-ui, sans-serif;
+  font-family: 'Space Grotesk', 'Segoe UI', 'Microsoft YaHei UI', 'PingFang SC', sans-serif;
   font-size: 0.75rem;
-  font-weight: 600;
-  letter-spacing: 0.04em;
-  text-transform: uppercase;
+  font-weight: 500;
+  letter-spacing: 0.02em;
 }
 .text-body-lg { font-size: 0.9375rem; }
 .text-body { font-size: 0.875rem; }
@@ -186,11 +181,10 @@ body {
 
 /* ── 数值标签 ── */
 .stat-label {
-  font-family: 'Rajdhani', 'Space Grotesk', system-ui, sans-serif;
-  font-size: 0.6875rem;
-  font-weight: 600;
-  letter-spacing: 0.04em;
-  text-transform: uppercase;
+  font-family: 'Space Grotesk', 'Segoe UI', 'Microsoft YaHei UI', 'PingFang SC', sans-serif;
+  font-size: 0.75rem;
+  font-weight: 500;
+  letter-spacing: 0.01em;
   color: var(--text-tertiary);
 }
 
@@ -361,7 +355,7 @@ body {
   align-items: center;
   justify-content: center;
   padding: 16px;
-  background: var(--surface-deep);
+  background: var(--surface-base);
   border-top: 1px solid var(--border-subtle);
   z-index: 5;
 }
@@ -438,7 +432,7 @@ textarea:focus-visible {
 }
 .view-header__sub {
   font-size: 0.8125rem;
-  color: var(--text-tertiary);
+  color: var(--text-secondary);
 }
 
 /* 通用卡片区块 */
@@ -515,3 +509,16 @@ textarea:focus-visible {
 .pt-0 { padding-top: 0; }
 .pt-5 { padding-top: 20px; }
 .px-5 { padding-left: 20px; padding-right: 20px; }
+
+/* ── Vuetify 组件统一精修：取消西文大写转换、统一细边框色 ── */
+.v-application .v-btn {
+  text-transform: none;
+  letter-spacing: 0.01em;
+  font-weight: 500;
+}
+.v-application .v-field--variant-outlined .v-field__outline {
+  color: var(--border-default);
+}
+.v-application .v-field--variant-outlined.v-field--focused .v-field__outline {
+  color: var(--accent-primary);
+}

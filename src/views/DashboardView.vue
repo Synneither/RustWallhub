@@ -1,15 +1,31 @@
 <script setup lang="ts">
 import { computed, inject, onActivated, onMounted, ref } from "vue";
 import { appState, activeDownloadSources, dbReady, refreshStats, toast, toastError } from "../stores/app";
-import { assetUrl, getActiveWallpaper, resolveThumbnails, startRedditDownload } from "../utils/api";
+import { assetUrl, getActiveWallpaper, getCustomLibrary, resolveThumbnails, startRedditDownload } from "../utils/api";
 import { basename } from "../utils/path";
 import StatPanel from "../components/StatPanel.vue";
 import ProgressCard from "../components/ProgressCard.vue";
 import EmptyState from "../components/EmptyState.vue";
 
-const navigate = inject<(key: string) => void>("navigate", () => {});
+const navigate = inject<(key: string, tab?: string) => void>("navigate", () => {});
 
 const startingReddit = ref(false);
+
+const customStats = ref<{ total: number; unbacked: number; missing_local: number } | null>(null);
+const customItems = computed(() => [
+  { label: "喜欢", value: customStats.value?.total, warn: false },
+  { label: "未备份", value: customStats.value?.unbacked, warn: (customStats.value?.unbacked ?? 0) > 0 },
+  { label: "云端可恢复", value: customStats.value?.missing_local, warn: false },
+]);
+
+async function loadCustomStats() {
+  try {
+    const r = await getCustomLibrary({ limit: 1 });
+    customStats.value = { total: r.total, unbacked: r.unbacked, missing_local: r.missing_local };
+  } catch {
+    customStats.value = null;
+  }
+}
 
 const updateInfo = computed(() => appState.update.info);
 
@@ -28,11 +44,18 @@ async function startReddit() {
 onMounted(() => {
   if (dbReady.value) refreshStats();
   loadActiveWallpaper();
+  void loadCustomStats();
 });
 
 // KeepAlive 下切走再切回时重载「当前壁纸」：它可能在应用外被换掉，返回时不该显示旧值。
+let wallpaperActivatedOnce = false;
 onActivated(() => {
-  loadActiveWallpaper();
+  // 首次挂载已随 onMounted 加载，跳过紧随其后的第一次 onActivated，避免双份 IPC。
+  if (wallpaperActivatedOnce) {
+    loadActiveWallpaper();
+    void loadCustomStats();
+  }
+  wallpaperActivatedOnce = true;
 });
 
 /* ── 当前壁纸 ── */
@@ -119,6 +142,21 @@ async function loadActiveWallpaper() {
       <div class="dash-stats">
         <StatPanel source="wallhaven" :stats="appState.stats?.wallhaven ?? null" :loading="!appState.stats" class="animate-in stagger-1" />
         <StatPanel source="reddit" :stats="appState.stats?.reddit ?? null" :loading="!appState.stats" class="animate-in stagger-2" />
+        <div class="data-panel custom-stat animate-in stagger-3" title="点击进入收集库" @click="navigate('gallery', 'custom')">
+          <div class="custom-stat__header">
+            <div class="custom-stat__icon"><v-icon icon="mdi-folder-star-outline" size="20" color="primary" /></div>
+            <span class="text-heading">收集库</span>
+            <v-spacer />
+            <span class="text-caption custom-stat__more">管理 ›</span>
+          </div>
+          <div class="custom-stat__body">
+            <div v-for="it in customItems" :key="it.label" class="custom-stat__cell">
+              <div v-if="!customStats" class="shimmer custom-stat__skeleton" />
+              <span v-else class="stat-number custom-stat__value" :class="{ 'custom-stat__value--warn': it.warn }">{{ it.value }}</span>
+              <span class="stat-label">{{ it.label }}</span>
+            </div>
+          </div>
+        </div>
       </div>
 
       <!-- 当前壁纸 -->
@@ -168,6 +206,7 @@ async function loadActiveWallpaper() {
           >
             Reddit 下载
           </v-btn>
+          <v-btn variant="text" prepend-icon="mdi-folder-star-outline" @click="navigate('gallery', 'custom')">收集库</v-btn>
           <v-btn variant="text" prepend-icon="mdi-database-outline" @click="navigate('database')">
             数据库管理
           </v-btn>
@@ -182,6 +221,54 @@ async function loadActiveWallpaper() {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
   gap: var(--space-4);
+}
+.custom-stat {
+  border-radius: var(--radius-lg);
+  padding: var(--space-5) var(--space-6);
+  cursor: pointer;
+  transition: border-color 0.15s ease;
+}
+.custom-stat:hover {
+  border-color: var(--accent-primary);
+}
+.custom-stat__header {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  margin-bottom: var(--space-4);
+}
+.custom-stat__icon {
+  width: 34px;
+  height: 34px;
+  border-radius: var(--radius-md);
+  background: color-mix(in srgb, var(--accent-primary) 14%, transparent);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.custom-stat__more {
+  opacity: 0.65;
+}
+.custom-stat__body {
+  display: flex;
+  gap: var(--space-8);
+}
+.custom-stat__cell {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 64px;
+}
+.custom-stat__value {
+  font-size: 1.625rem;
+}
+.custom-stat__value--warn {
+  color: var(--accent-warning);
+}
+.custom-stat__skeleton {
+  width: 56px;
+  height: 26px;
+  border-radius: var(--radius-sm);
 }
 .dash-activity {
   display: flex;

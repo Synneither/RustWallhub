@@ -1,0 +1,5 @@
+# 仅作用于本机 Windows MSVC 构建：用 rustup 自带的 rust-lld（无需另装 LLVM）替换 link.exe。
+# 已实测参数组合：linker=rust-lld + linker-flavor=lld-link（无需 -Z unstable-options）。
+# Linux/macOS 交叉构建与 CI Linux runner 不受影响。
+[target.x86_64-pc-windows-msvc]
+rustflags = ["-C", "linker=rust-lld", "-C", "linker-flavor=lld-link"]

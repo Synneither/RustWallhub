@@ -111,6 +111,10 @@ fn export_snapshot_bytes(
     }
     let path = temp_dir.join(file_name);
     let result = (|| -> Result<Option<PendingUpload>, AppError> {
+        // 先采样再导出：保证基准 mark 不晚于快照内容对应的写入状态。
+        // 若导出后才采样，期间落盘的写入会让 mark 变新而快照 bytes 仍是旧的，
+        // 下一轮 local_unchanged 就会误判「本地未变」而漏传。
+        let mark = sync_state::file_mark(db_path);
         db::export_snapshot(db_path, &path.to_string_lossy())
             .map_err(|e| AppError::Other(format!("导出快照失败 ({file_name}): {e}")))?;
         let bytes = std::fs::read(&path)
@@ -118,7 +122,7 @@ fn export_snapshot_bytes(
         Ok(Some(PendingUpload {
             db_path: db_path.to_string(),
             bytes,
-            mark: sync_state::file_mark(db_path),
+            mark,
         }))
     })();
     // 成败都清：读取失败时同样不该把明文快照留在盘上。
@@ -584,7 +588,8 @@ pub fn cleanup_temp_snapshots() {
 }
 
 /// 退出收尾：清临时文件 → WAL 归零 + 更新查询计划 →（按需）上传快照。
-/// 整体 20 秒超时兜底，避免网络卡死导致应用关不掉。
+/// 本地数据库维护不放进超时（防打断 checkpoint）；所有联网上传（收集库备份 + 原库快照）
+/// 共享 20 秒总预算，避免多个串行超时叠加把关闭拖慢到 40 秒以上。
 pub async fn run_exit_tasks(handle: tauri::AppHandle) {
     let state = handle.state::<AppState>();
     let config = load_config(&state).ok();
@@ -592,7 +597,7 @@ pub async fn run_exit_tasks(handle: tauri::AppHandle) {
     // 1. 清掉上一轮遗留的临时快照
     cleanup_temp_snapshots();
 
-    // 2. 数据库收尾：WAL checkpoint + PRAGMA optimize
+    // 2. 本地数据库收尾：WAL checkpoint + PRAGMA optimize
     if let Some(cfg) = &config {
         for path in [&cfg.wallhaven_db_path, &cfg.reddit_db_path] {
             match db::maintain_on_exit(path) {
@@ -600,39 +605,57 @@ pub async fn run_exit_tasks(handle: tauri::AppHandle) {
                 Err(e) => log::warn!("[exit] 数据库收尾失败（{path}）：{e}"),
             }
         }
+        if cfg.custom_auto_backup && db::db_exists(&cfg.custom_db_path) {
+            match crate::db::maintain_on_exit(&cfg.custom_db_path) {
+                Ok(()) => log::info!("[exit] 收集库收尾完成"),
+                Err(e) => log::warn!("[exit] 收集库收尾失败：{e}"),
+            }
+        }
     }
 
-    // 3. 按需上传快照
-    let auto_upload = config
-        .as_ref()
-        .map(|c| c.oss_auto_upload_on_exit)
-        .unwrap_or(false);
-    if !auto_upload {
-        return;
-    }
+    // 3. 联网上传阶段：共享一个 20 秒总超时；外层到点取消 future 即停止后续网络等待。
+    let network_tasks = async {
+        if let Some(cfg) = &config {
+            if cfg.custom_auto_backup && db::db_exists(&cfg.custom_db_path) {
+                match crate::commands::custom::run_custom_backup(&state).await {
+                    Ok(msg) => log::info!("[exit] 收集库自动备份完成：{msg}"),
+                    Err(e) => log::warn!("[exit] 收集库自动备份失败：{e}"),
+                }
+            }
+        }
 
-    // 本地库自上次成功上传以来没变过 → 没有新数据可传，直接跳过。
-    // 采样点必须在上面第 2 步（WAL checkpoint）**之后**：WAL 模式下主库文件的 mtime
-    // 要等 checkpoint 才会更新，提前采样会读到滞后状态。
-    if let Some(cfg) = &config {
-        let db_paths = vec![cfg.wallhaven_db_path.clone(), cfg.reddit_db_path.clone()];
-        if local_unchanged(&db_paths, &sync_state::load()) {
-            log::info!("[sync] 本地数据库自上次上传后无变化，跳过退出上传");
+        // 按需上传原库快照；采样点在 WAL checkpoint 之后。
+        let auto_upload = config
+            .as_ref()
+            .map(|c| c.oss_auto_upload_on_exit)
+            .unwrap_or(false);
+        if !auto_upload {
             return;
         }
-    }
-
-    log::info!("[sync] 退出自动上传开始");
-    let result =
-        tokio::time::timeout(std::time::Duration::from_secs(15), run_oss_upload(&state)).await;
-    match result {
-        Ok(Ok(msg)) => {
-            log::info!("[sync] 退出自动上传完成：{msg}");
-            // 上传用到的临时快照已经传完，直接清掉
-            cleanup_temp_snapshots();
+        if let Some(cfg) = &config {
+            let db_paths = vec![cfg.wallhaven_db_path.clone(), cfg.reddit_db_path.clone()];
+            if local_unchanged(&db_paths, &sync_state::load()) {
+                log::info!("[sync] 本地数据库自上次上传后无变化，跳过退出上传");
+                return;
+            }
         }
-        Ok(Err(e)) => log::warn!("[sync] 退出自动上传失败：{e}"),
-        Err(_) => log::warn!("[sync] 退出自动上传超时（15 秒），已放弃"),
+
+        log::info!("[sync] 退出自动上传开始");
+        match run_oss_upload(&state).await {
+            Ok(msg) => {
+                log::info!("[sync] 退出自动上传完成：{msg}");
+                cleanup_temp_snapshots();
+            }
+            Err(e) => log::warn!("[sync] 退出自动上传失败：{e}"),
+        }
+    };
+
+    if tokio::time::timeout(std::time::Duration::from_secs(20), network_tasks)
+        .await
+        .is_err()
+    {
+        log::warn!("[exit] 网络收尾超过 20 秒总预算，放弃剩余上传并退出");
+        cleanup_temp_snapshots();
     }
 }
 

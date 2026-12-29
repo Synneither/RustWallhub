@@ -100,6 +100,19 @@ pub struct AppConfig {
     /// 启动时自动从云端拉取快照并合并
     #[serde(default)]
     pub oss_auto_download_on_start: bool,
+    // --- 收集库（本地为主，OSS custom-backup/ 备份） ---
+    /// 收集库本地目录（默认 图片库/背景，仅管理根目录文件，不递归子目录）
+    #[serde(default = "default_custom_save_dir")]
+    pub custom_save_dir: String,
+    /// 收集库独立数据库路径（默认与 wallhaven/reddit 库同目录）
+    #[serde(default = "default_custom_db_path")]
+    pub custom_db_path: String,
+    /// 收集库在 OSS 上的备份前缀（独立于 oss_prefix，默认 custom-backup）
+    #[serde(default = "default_custom_oss_prefix")]
+    pub custom_oss_prefix: String,
+    /// 导入后自动后台备份 + 退出时增量备份
+    #[serde(default = "default_custom_auto_backup")]
+    pub custom_auto_backup: bool,
 }
 
 fn default_reddit_url() -> String {
@@ -131,6 +144,33 @@ fn default_db_dir() -> String {
         .to_string()
 }
 
+fn default_custom_save_dir() -> String {
+    dirs::picture_dir()
+        .unwrap_or_else(|| {
+            dirs::home_dir()
+                .unwrap_or_else(|| PathBuf::from("."))
+                .join("Pictures")
+        })
+        .join("背景")
+        .to_string_lossy()
+        .to_string()
+}
+
+fn default_custom_db_path() -> String {
+    PathBuf::from(default_db_dir())
+        .join("custom_images.db")
+        .to_string_lossy()
+        .to_string()
+}
+
+fn default_custom_oss_prefix() -> String {
+    "custom-backup".to_string()
+}
+
+fn default_custom_auto_backup() -> bool {
+    true
+}
+
 fn default_download_concurrency() -> u32 {
     6
 }
@@ -154,6 +194,29 @@ impl AppConfig {
 
     pub fn reddit_thumb_dir(&self) -> PathBuf {
         PathBuf::from(&self.thumbnails_dir).join("reddit")
+    }
+
+    pub fn custom_thumb_dir(&self) -> PathBuf {
+        PathBuf::from(&self.thumbnails_dir).join("custom")
+    }
+
+    /// 收集库 OSS 根前缀（保证非空、以 '/' 结尾，且不以 '/' 开头）。
+    pub fn custom_oss_base(&self) -> String {
+        let trimmed = self.custom_oss_prefix.trim().trim_matches('/');
+        let base = if trimmed.is_empty() {
+            "custom-backup"
+        } else {
+            trimmed
+        };
+        format!("{base}/")
+    }
+
+    pub fn custom_snapshot_key(&self) -> String {
+        format!("{}custom_images.db", self.custom_oss_base())
+    }
+
+    pub fn custom_image_key(&self, filename: &str) -> String {
+        format!("{}images/{}", self.custom_oss_base(), filename)
     }
 
     /// 根据 Source 获取对应的保存目录。
@@ -181,7 +244,7 @@ impl AppConfig {
         }
     }
 
-    /// 以 db_dir 为准，同步 wallhaven_db_path / reddit_db_path
+    /// 以 db_dir 为准，同步 wallhaven_db_path / reddit_db_path / custom_db_path
     pub fn sync_db_dir(&mut self) {
         // 仅在 db_dir 非空时同步（即用户在界面中显式设置了统一目录）
         // 旧配置中 db_dir 为空，沿用原有的个体路径以保证向后兼容
@@ -192,6 +255,7 @@ impl AppConfig {
                 .to_string_lossy()
                 .to_string();
             self.reddit_db_path = dir.join("reddit_images.db").to_string_lossy().to_string();
+            self.custom_db_path = dir.join("custom_images.db").to_string_lossy().to_string();
         }
     }
 }
@@ -279,6 +343,10 @@ impl Default for AppConfig {
             oss_prefix: String::new(),
             oss_auto_upload_on_exit: false,
             oss_auto_download_on_start: false,
+            custom_save_dir: default_custom_save_dir(),
+            custom_db_path: default_custom_db_path(),
+            custom_oss_prefix: default_custom_oss_prefix(),
+            custom_auto_backup: default_custom_auto_backup(),
         }
     }
 }
@@ -312,7 +380,7 @@ mod tests {
         assert!(cfg.reddit_thumb_dir().to_string_lossy().contains("reddit"));
     }
 
-    /// db_dir 是统一数据库目录；sync_db_dir 从它派生两个库的完整路径。
+    /// db_dir 是统一数据库目录；sync_db_dir 从它派生三个库的完整路径。
     /// 回归会让应用静默指向错误的库文件（甚至空库），所以语义要钉住。
     #[test]
     fn test_sync_db_dir_derives_paths() {
@@ -334,6 +402,10 @@ mod tests {
         assert_eq!(
             PathBuf::from(&cfg.reddit_db_path),
             dir.join("reddit_images.db")
+        );
+        assert_eq!(
+            PathBuf::from(&cfg.custom_db_path),
+            dir.join("custom_images.db")
         );
     }
 

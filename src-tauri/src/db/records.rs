@@ -364,6 +364,109 @@ pub fn get_wallhaven_missing_love(db_path: &str) -> SqlResult<Vec<ImageRecord>> 
     })
 }
 
+/// 收集库分页查询：返回字段对齐 `ImageRecord`，来源标记为 `"custom"`。
+/// 收集库没有原图外链字段（`url` / `source_url` 留空），`resolution` 是 `1920x1080` 文本。
+/// 数据库文件不存在时返回空列表，绝不通过 `with_cached_connection` 静默建空库。
+pub fn get_custom_images_paged(
+    db_path: &str,
+    limit: i64,
+    offset: i64,
+) -> SqlResult<Vec<ImageRecord>> {
+    if db_path.is_empty() || !db_exists(db_path) || limit <= 0 || offset < 0 {
+        return Ok(Vec::new());
+    }
+    with_cached_connection(db_path, |conn| {
+        let mut stmt = conn.prepare(
+            "SELECT id, name, hash, COALESCE(resolution, ''), COALESCE(love, 1), COALESCE(created_at, '') FROM images ORDER BY created_at DESC, id DESC LIMIT ?1 OFFSET ?2",
+        )?;
+        let images = stmt
+            .query_map(rusqlite::params![limit, offset], |row| {
+                Ok(ImageRecord {
+                    id: row.get(0)?,
+                    name: row.get(1)?,
+                    hash: row.get(2)?,
+                    url: String::new(),
+                    source_url: String::new(),
+                    resolution: row.get(3)?,
+                    title: None,
+                    permalink: None,
+                    love: row.get(4)?,
+                    created_at: row.get(5)?,
+                    source: "custom".to_string(),
+                })
+            })?
+            .collect::<SqlResult<Vec<_>>>()?;
+        Ok(images)
+    })
+}
+
+/// 三库流式归并分页（`list_database_images` 的 `"all"` 分支）。
+/// 与 `get_all_images_paged` 相同的游标分块归并，只是把单库游标推广到最多三路；
+/// 任一库文件不存在时对应游标直接视为耗尽，不触碰磁盘也不创建文件。
+pub fn get_all_three_images_paged(
+    wallhaven_db_path: &str,
+    reddit_db_path: &str,
+    custom_db_path: &str,
+    limit: i64,
+    offset: i64,
+) -> SqlResult<Vec<ImageRecord>> {
+    if limit <= 0 || offset < 0 {
+        return Ok(Vec::new());
+    }
+    let limit = limit.clamp(1, 500);
+    let specs = [
+        (wallhaven_db_path, get_wallhaven_images as PagedFetch),
+        (reddit_db_path, get_reddit_images as PagedFetch),
+        (custom_db_path, get_custom_images_paged as PagedFetch),
+    ];
+    let mut cursors: Vec<SideCursor> = specs
+        .into_iter()
+        .map(|(path, fetch)| {
+            let mut c = SideCursor::new(path, fetch);
+            if path.is_empty() || !db_exists(path) {
+                c.exhausted = true;
+            }
+            c
+        })
+        .collect();
+
+    let chunk = limit.max(64);
+    let total = offset.saturating_add(limit);
+    let mut out = Vec::with_capacity(limit as usize);
+
+    for index in 0..total {
+        for c in cursors.iter_mut() {
+            let _ = c.peek(chunk)?;
+        }
+        let mut best: Option<usize> = None;
+        for j in 0..cursors.len() {
+            let Some(j_item) = cursors[j].current() else {
+                continue;
+            };
+            match best {
+                None => best = Some(j),
+                Some(bi) => {
+                    let b_item = cursors[bi].current().expect("best 游标非空");
+                    if merge_order(j_item, b_item).is_lt() {
+                        best = Some(j);
+                    }
+                }
+            }
+        }
+        let Some(bi) = best else { break };
+        if index >= offset {
+            if let Some(record) = cursors[bi].peek(chunk)?.cloned() {
+                out.push(record);
+            }
+        }
+        cursors[bi].advance();
+        if out.len() >= limit as usize && index >= offset {
+            break;
+        }
+    }
+    Ok(out)
+}
+
 /// 单库分页取数的函数指针类型：两个库的列集不同，但排序键一致，
 /// 所以归并层可以只依赖「返回的 Vec 已按 (created_at DESC, id DESC) 有序」这一个约定。
 type PagedFetch = fn(&str, i64, i64) -> SqlResult<Vec<ImageRecord>>;
@@ -427,6 +530,11 @@ impl SideCursor {
             self.refill(chunk)?;
         }
         Ok(self.buf.get(self.pos))
+    }
+
+    /// 只读查看当前缓冲位置（配合 peek 预填后使用，便于多路同时比较）。
+    fn current(&self) -> Option<&ImageRecord> {
+        self.buf.get(self.pos)
     }
 
     /// 只推进游标，不做深拷贝。

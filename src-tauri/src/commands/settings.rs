@@ -12,6 +12,7 @@ use tauri_plugin_updater::UpdaterExt;
 pub struct StatsResponse {
     pub wallhaven: db::DbStats,
     pub reddit: db::DbStats,
+    pub custom: db::DbStats,
 }
 
 #[derive(Serialize, Clone)]
@@ -35,6 +36,8 @@ pub struct DatabaseStatus {
     pub reddit_exists: bool,
     pub wallhaven_path: String,
     pub reddit_path: String,
+    pub custom_exists: bool,
+    pub custom_path: String,
 }
 
 /// 检查数据库文件是否存在（不创建任何文件）
@@ -45,11 +48,14 @@ pub async fn check_databases(
     let config = crate::state::load_config(&state)?;
     let wh = config.wallhaven_db_path.clone();
     let rd = config.reddit_db_path.clone();
+    let cu = config.custom_db_path.clone();
     let status = DatabaseStatus {
         wallhaven_exists: db::db_exists(&wh),
         reddit_exists: db::db_exists(&rd),
         wallhaven_path: wh,
         reddit_path: rd,
+        custom_exists: db::db_exists(&cu),
+        custom_path: cu,
     };
     log::info!("[CMD] check_databases: {:?}", status.wallhaven_exists);
     Ok(status)
@@ -164,16 +170,39 @@ pub async fn get_stats(state: tauri::State<'_, AppState>) -> Result<StatsRespons
         tokio::task::spawn_blocking(move || db::get_db_stats(&wh_db_path, &wh_save_dir));
     let rd_handle =
         tokio::task::spawn_blocking(move || db::get_db_stats(&rd_db_path, &rd_save_dir));
+    // 收集库尚未建库时直接给 0，绝不调用 get_db_stats 触发 SQLite 静默建空文件。
+    let cu_db_path = config.custom_db_path.clone();
+    let cu_save_dir = config.custom_save_dir.clone();
+    let cu_exists = db::db_exists(&cu_db_path);
+    let cu_handle = tokio::task::spawn_blocking(move || {
+        if !cu_exists {
+            return Ok(db::DbStats {
+                total: 0,
+                love: 0,
+                dislike: 0,
+            });
+        }
+        db::get_db_stats(&cu_db_path, &cu_save_dir)
+    });
     let wh_stats = wh_handle
         .await
         .map_err(|e| AppError::Other(format!("统计任务异常: {e}")))??;
     let rd_stats = rd_handle
         .await
         .map_err(|e| AppError::Other(format!("统计任务异常: {e}")))??;
-    log::info!("[CMD] get_stats: wh={:?}, rd={:?}", wh_stats, rd_stats);
+    let cu_stats = cu_handle
+        .await
+        .map_err(|e| AppError::Other(format!("统计任务异常: {e}")))??;
+    log::info!(
+        "[CMD] get_stats: wh={:?}, rd={:?}, custom={:?}",
+        wh_stats,
+        rd_stats,
+        cu_stats
+    );
     Ok(StatsResponse {
         wallhaven: wh_stats,
         reddit: rd_stats,
+        custom: cu_stats,
     })
 }
 

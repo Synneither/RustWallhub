@@ -86,7 +86,7 @@ fn test_get_existing_wallhaven_ids() {
     insert_wallhaven_image(db.path(), "id2", "b.jpg", "h2", "u2", "s2", "3840x2160").unwrap();
     let ids = get_existing_wallhaven_ids(db.path()).unwrap();
     assert_eq!(ids.len(), 2);
-    assert!(ids.contains(&"id1".to_string()));
+    assert!(ids.iter().any(|v| v == "id1"));
 }
 
 #[test]
@@ -497,8 +497,8 @@ fn test_get_all_filenames() {
     insert_wallhaven_image(db.path(), "id2", "b.png", "h2", "u2", "s2", "3840x2160").unwrap();
     let names = get_all_filenames(db.path()).unwrap();
     assert_eq!(names.len(), 2);
-    assert!(names.contains(&"a.jpg".to_string()));
-    assert!(names.contains(&"b.png".to_string()));
+    assert!(names.iter().any(|v| v == "a.jpg"));
+    assert!(names.iter().any(|v| v == "b.png"));
 }
 
 #[test]
@@ -577,7 +577,7 @@ fn test_love_column_migration() {
         .unwrap()
         .filter_map(|c| c.ok())
         .collect();
-    assert!(cols.contains(&"love".to_string()));
+    assert!(cols.iter().any(|v| v == "love"));
 }
 
 #[test]
@@ -758,8 +758,8 @@ fn test_insert_wallhaven_batch_with_duplicates() {
     // Verify the duplicate was the second one (same wallhaven_id)
     let ids = get_existing_wallhaven_ids(db.path()).unwrap();
     assert_eq!(ids.len(), 2);
-    assert!(ids.contains(&"dup".to_string()));
-    assert!(ids.contains(&"id2".to_string()));
+    assert!(ids.iter().any(|v| v == "dup"));
+    assert!(ids.iter().any(|v| v == "id2"));
 }
 
 #[test]
@@ -1061,4 +1061,61 @@ fn test_import_unchanged_reddit_snapshot_does_not_write_db() {
         before,
         "无变化的导入不应改写数据库文件"
     );
+}
+
+#[test]
+fn test_custom_images_merge_and_no_implicit_db_creation() {
+    let dir = std::env::temp_dir().join(format!("rw-custom-merge-test-{}", std::process::id()));
+    std::fs::create_dir_all(&dir).unwrap();
+    let cu_path = dir.join("custom.db");
+    let cu_str = cu_path.to_str().unwrap().to_string();
+    assert!(!cu_path.exists());
+    assert!(get_custom_images_paged(&cu_str, 10, 0).unwrap().is_empty());
+    assert!(!cu_path.exists(), "查询不存在的收集库绝不静默建文件");
+    let three =
+        get_all_three_images_paged("nonexistent-wh.db", "nonexistent-rd.db", &cu_str, 10, 0)
+            .unwrap();
+    assert!(three.is_empty());
+    assert!(!cu_path.exists());
+
+    {
+        let conn = rusqlite::Connection::open(&cu_path).unwrap();
+        conn.execute_batch(
+            "CREATE TABLE images (id INTEGER PRIMARY KEY, name TEXT, hash TEXT, resolution TEXT, love INTEGER, created_at TEXT);
+             INSERT INTO images (name, hash, resolution, love, created_at) VALUES ('a.jpg', 'h1', '1920x1080', 1, '2099-01-01 00:00:00');",
+        )
+        .unwrap();
+    }
+    let custom_only = get_custom_images_paged(&cu_str, 10, 0).unwrap();
+    assert_eq!(custom_only.len(), 1);
+    assert_eq!(custom_only[0].source, "custom");
+    assert_eq!(custom_only[0].resolution, "1920x1080");
+    let _ = std::fs::remove_file(&cu_path);
+    let _ = std::fs::remove_dir(&dir);
+}
+
+#[test]
+fn test_stats_cache_hits_and_invalidates() {
+    let dir = std::env::temp_dir().join(format!("rw-stats-cache-test-{}", std::process::id()));
+    std::fs::create_dir_all(&dir).unwrap();
+    let db_path = dir.join("wallhaven.db");
+    let db_str = db_path.to_str().unwrap().to_string();
+    let save_str = dir.to_str().unwrap().to_string();
+    {
+        let conn = rusqlite::Connection::open(&db_path).unwrap();
+        conn.execute_batch("CREATE TABLE images (id INTEGER PRIMARY KEY, name TEXT, love INTEGER, created_at TEXT);").unwrap();
+    }
+    assert_eq!(get_db_stats(&db_str, &save_str).unwrap().total, 0);
+    // 绕过写路径直接改库：10 秒 TTL 内第二次读应命中缓存（证明缓存真的生效）。
+    {
+        let conn = rusqlite::Connection::open(&db_path).unwrap();
+        conn.execute("INSERT INTO images (name, love) VALUES ('x.jpg', 1)", [])
+            .unwrap();
+    }
+    assert_eq!(get_db_stats(&db_str, &save_str).unwrap().total, 0);
+    // 主动失效后应立即看到新行。
+    invalidate_stats(&db_str);
+    assert_eq!(get_db_stats(&db_str, &save_str).unwrap().total, 1);
+    let _ = std::fs::remove_file(&db_path);
+    let _ = std::fs::remove_dir(&dir);
 }

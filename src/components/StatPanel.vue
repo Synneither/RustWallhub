@@ -5,23 +5,29 @@ import type { DbStats } from "../types";
 /** 来源统计面板：总数 / 在库 / 缺失 */
 const props = withDefaults(
   defineProps<{
-    source: "wallhaven" | "reddit";
+    source: "wallhaven" | "reddit" | "custom";
     stats: DbStats | null;
     loading?: boolean;
   }>(),
   { loading: false },
 );
 
-const meta = computed(() =>
-  props.source === "wallhaven"
-    ? { label: "Wallhaven", icon: "mdi-image-multiple", color: "var(--accent-primary)" }
-    : { label: "Reddit", icon: "mdi-reddit", color: "var(--accent-reddit)" },
-);
+const META_MAP = {
+  wallhaven: { label: "Wallhaven", icon: "mdi-image-multiple", color: "var(--accent-primary)" },
+  reddit: { label: "Reddit", icon: "mdi-reddit", color: "var(--accent-reddit)" },
+  custom: { label: "收集库", icon: "mdi-folder-star-outline", color: "var(--accent-success)" },
+} as const;
+
+const meta = computed(() => META_MAP[props.source]);
 
 const items = computed(() => [
   { label: "总记录", value: props.stats?.total },
   { label: "在库", value: props.stats?.love },
-  { label: "缺失", value: props.stats?.dislike, warn: (props.stats?.dislike ?? 0) > 0 },
+  {
+    label: props.source === "custom" ? "可恢复" : "缺失",
+    value: props.stats?.dislike,
+    warn: (props.stats?.dislike ?? 0) > 0,
+  },
 ]);
 </script>
 

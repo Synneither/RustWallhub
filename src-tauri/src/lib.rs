@@ -114,10 +114,22 @@ pub fn run() {
                     state::normalize_config_path(base_dir, config.wallhaven_save_dir);
                 config.reddit_save_dir =
                     state::normalize_config_path(base_dir, config.reddit_save_dir);
+                config.custom_save_dir =
+                    state::normalize_config_path(base_dir, config.custom_save_dir);
+                config.custom_db_path =
+                    state::normalize_config_path(base_dir, config.custom_db_path);
             }
 
             let wh_db = config.wallhaven_db_path.clone();
             let rd_db = config.reddit_db_path.clone();
+            if let Err(e) = std::fs::create_dir_all(&config.custom_save_dir) {
+                log::error!("[startup] 创建收集目录失败: {e}");
+            }
+            if let Some(c_parent) = std::path::Path::new(&config.custom_db_path).parent() {
+                if !c_parent.as_os_str().is_empty() {
+                    let _ = std::fs::create_dir_all(c_parent);
+                }
+            }
             if let Err(e) = std::fs::create_dir_all(&config.wallhaven_save_dir) {
                 log::error!("[startup] 创建 wallhaven 目录失败: {e}");
             }
@@ -278,6 +290,14 @@ pub fn run() {
             oss_sync_upload,
             oss_sync_download,
             test_oss_config,
+            // custom collection
+            get_custom_library,
+            resolve_custom_thumbnails,
+            import_custom_files,
+            scan_custom_folder,
+            dislike_custom_files,
+            sync_custom_backup_now,
+            pull_custom_from_cloud,
             // system
             get_active_wallpaper,
         ])

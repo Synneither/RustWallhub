@@ -25,6 +25,8 @@ import {
 } from "../utils/api";
 import { appState, activeDownloadSources, askConfirm, dbReady, toast, toastError } from "../stores/app";
 import EmptyState from "../components/EmptyState.vue";
+import CustomGalleryPanel from "../components/CustomGalleryPanel.vue";
+import { galleryTabRequest } from "../stores/app";
 import GalleryCard from "../components/GalleryCard.vue";
 import GalleryBatchBar from "../components/GalleryBatchBar.vue";
 import GridSizeBar from "../components/GridSizeBar.vue";
@@ -50,7 +52,8 @@ import { VSelect } from "vuetify/components/VSelect";
 import { VTextField } from "vuetify/components/VTextField";
 
 /* ════ 浏览状态 ════ */
-type SourceTab = "wallhaven" | "reddit";
+type SourceTab = "wallhaven" | "reddit" | "custom";
+
 const source = ref<SourceTab>("wallhaven");
 const search = ref("");
 const searchDebounced = ref("");
@@ -63,6 +66,14 @@ const orphanOnly = ref(false);
  * 后端 browse_image_files 支持 custom_dir；此模式下缩略图/删除/详情/孤儿
  * 等依赖源目录与数据库的能力不可用，仅保留浏览。 */
 const customDir = ref<string | null>(null);
+function applyRequestedTab(v: string | null) {
+  if (v === "wallhaven" || v === "reddit" || v === "custom") {
+    customDir.value = null;
+    source.value = v;
+    galleryTabRequest.value = null;
+  }
+}
+watch(galleryTabRequest, applyRequestedTab, { immediate: true });
 const customDirName = computed(() => basename(customDir.value));
 
 async function pickCustomDir() {
@@ -213,6 +224,7 @@ function toEntry(o: OrphanFile): LocalImageEntry {
 }
 
 async function load() {
+  if (source.value === "custom") return;
   if (!dbReady.value && !customDir.value) return;
   const seq = ++loadSeq;
   loading.value = true;
@@ -263,6 +275,7 @@ async function load() {
 }
 
 async function loadThumbs(seq = loadSeq) {
+  if (source.value === "custom") return;
   const names = images.value.map((i) => i.name);
   if (names.length === 0) return;
   // 档位按实测列宽现算（见 utils/thumbSize.ts）：固定用配置值会在"大图"档被放大显示
@@ -315,6 +328,7 @@ watch(
   },
 );
 
+let hasActivatedOnce = false;
 onMounted(() => {
   viewActive = true;
   loadActiveWallpaper();
@@ -323,8 +337,9 @@ onMounted(() => {
 onActivated(() => {
   viewActive = true;
   // 当前壁纸可能在应用外被改过（系统设置、别的工具），切回图库时重新读一次，
-  // 保证高亮的始终是眼下真正在用的那张。
-  loadActiveWallpaper();
+  // 保证高亮的始终是眼下真正在用的那张。首次挂载紧跟 onMounted，跳过那一次。
+  if (hasActivatedOnce) loadActiveWallpaper();
+  hasActivatedOnce = true;
   // 只在数据真的变过之后才重载：以前无条件 load()，每次切回图库都会整页重取一遍
   // （还把网格置灰闪一下），而绝大多数情况下数据并没有变。
   if (appState.galleryEpoch !== loadedEpoch) scheduleLoad();
@@ -420,7 +435,7 @@ const {
   openDetail,
   onOpenLink,
 } = useGalleryDetail({
-  source: () => source.value,
+  source: () => (source.value === "reddit" ? "reddit" : "wallhaven"),
   entries: () => images.value,
   thumbOf,
 });
@@ -497,10 +512,12 @@ async function onDeleteSingle(img: LocalImageEntry) {
         {{ customDirName }}
       </v-chip>
       <v-btn-toggle v-else v-model="source" mandatory density="compact" color="primary" class="ml-2">
-        <v-btn value="wallhaven" size="small">Wallhaven</v-btn>
-        <v-btn value="reddit" size="small">Reddit</v-btn>
+        <v-btn value="wallhaven" size="small" prepend-icon="mdi-image-multiple-outline">Wallhaven</v-btn>
+        <v-btn value="reddit" size="small" prepend-icon="mdi-reddit">Reddit</v-btn>
+        <v-btn value="custom" size="small" prepend-icon="mdi-folder-star-outline">收集</v-btn>
       </v-btn-toggle>
       <v-btn
+        v-if="source !== 'custom'"
         icon="mdi-folder-open-outline"
         variant="text"
         size="small"
@@ -509,6 +526,7 @@ async function onDeleteSingle(img: LocalImageEntry) {
       />
       <v-spacer />
       <v-text-field
+        v-if="source !== 'custom'"
         v-model="search"
         placeholder="搜索文件名…"
         prepend-inner-icon="mdi-magnify"
@@ -518,6 +536,7 @@ async function onDeleteSingle(img: LocalImageEntry) {
         class="gallery-search settings-field"
       />
       <v-select
+        v-if="source !== 'custom'"
         v-model="sortBy"
         :items="SORT_ITEMS"
         density="compact"
@@ -526,9 +545,11 @@ async function onDeleteSingle(img: LocalImageEntry) {
         class="settings-field"
         style="max-width: 170px"
       />
-      <v-btn icon="mdi-refresh" variant="text" size="small" :loading="loading" @click="load" />
+      <v-btn v-if="source !== 'custom'" icon="mdi-refresh" variant="text" size="small" :loading="loading" @click="load" />
     </div>
 
+    <CustomGalleryPanel v-if="source === 'custom' && !customDir" />
+    <template v-if="source !== 'custom'">
     <!-- 下载进度：此前后台下载在图库页完全不可见（也不能取消），而这正是最常一边等下载
          一边挑图的地方。按来源各挂一张卡，取消只作用于自己的来源。 -->
     <ProgressCard
@@ -675,6 +696,7 @@ async function onDeleteSingle(img: LocalImageEntry) {
       @update:index="viewerIndex = $event"
       @close="viewerOpen = false"
     />
+    </template>
   </div>
 </template>
 

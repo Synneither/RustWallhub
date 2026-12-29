@@ -1,2 +1,4 @@
 [toolchain]
-channel = "stable"
+channel = "nightly"
+# 显式声明门禁组件，保证按 rust-toolchain.toml 安装的 CI 环境带上 fmt / clippy。
+components = ["rustfmt", "clippy"]

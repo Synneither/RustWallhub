@@ -1,6 +1,6 @@
 <script setup lang="ts">
 /**
- * 「全部记录」标签页：按来源分页浏览数据库里的记录（含 love=0 的墓碑记录）。
+ * 「全部记录」标签页：支持全部三库合并分页、单库（Wallhaven / Reddit / 收集库）分页，含 love=0 的墓碑记录。
  *
  * 从 DbSettingsView 抽出来：这一页的数据只依赖 appState.stats 与自己的分页状态，
  * 与缺失/孤儿列表没有交集。
@@ -25,23 +25,37 @@ import { VDataTable } from "vuetify/components/VDataTable";
 const RECORD_PAGE_SIZE = 20;
 // 表头定义提到模块级常量：写成内联字面量的话每次渲染都会生成新数组，
 // v-data-table 会当成 props 变化重新计算列。
+type RecordSourceKey = "all" | "wallhaven" | "reddit" | "custom";
+
 const RECORD_HEADERS = [
   { title: "文件名", key: "name" },
+  { title: "来源", key: "source", width: 105 },
   { title: "状态", key: "love", width: 80 },
   { title: "分辨率", key: "resolution", width: 110 },
   { title: "入库时间", key: "created_at", width: 150 },
 ];
 
-const recordSource = ref<"wallhaven" | "reddit">("wallhaven");
+const recordSource = ref<RecordSourceKey>("all");
 const records = ref<ImageRecord[]>([]);
 const recordPage = ref(1);
 const recordsLoading = ref(false);
 
-const recordTotal = computed(() =>
-  recordSource.value === "wallhaven"
-    ? (appState.stats?.wallhaven.total ?? 0)
-    : (appState.stats?.reddit.total ?? 0),
-);
+const SOURCE_LABELS: Record<string, string> = {
+  wallhaven: "Wallhaven",
+  reddit: "Reddit",
+  custom: "收集库",
+};
+
+const recordTotal = computed(() => {
+  const stats = appState.stats;
+  const wh = stats?.wallhaven.total ?? 0;
+  const rd = stats?.reddit.total ?? 0;
+  const cu = stats?.custom?.total ?? 0;
+  if (recordSource.value === "wallhaven") return wh;
+  if (recordSource.value === "reddit") return rd;
+  if (recordSource.value === "custom") return cu;
+  return wh + rd + cu;
+});
 const recordTotalPages = computed(() =>
   Math.max(1, Math.ceil(recordTotal.value / RECORD_PAGE_SIZE)),
 );
@@ -68,8 +82,9 @@ async function load() {
   }
 }
 
-async function onSourceChange(s: "wallhaven" | "reddit") {
-  recordSource.value = s;
+async function onSourceChange(s: string | number | null | undefined) {
+  const v = (s ?? "all") as RecordSourceKey;
+  recordSource.value = v;
   recordPage.value = 1;
   await load();
 }
@@ -95,8 +110,10 @@ onMounted(load);
       color="primary"
       @update:model-value="onSourceChange"
     >
+      <v-btn value="all" size="small">全部</v-btn>
       <v-btn value="wallhaven" size="small">Wallhaven</v-btn>
       <v-btn value="reddit" size="small">Reddit</v-btn>
+      <v-btn value="custom" size="small">收集库</v-btn>
     </v-btn-toggle>
     <v-spacer />
     <span class="text-caption">第 {{ recordPage }} / {{ recordTotalPages }} 页 · 共 {{ recordTotal }} 条</span>
@@ -124,6 +141,11 @@ onMounted(load);
     :items-per-page="20"
     hide-default-footer
   >
+    <template #[`item.source`]="{ item }">
+      <v-chip size="x-small" variant="tonal" :color="item.source === 'custom' ? 'success' : undefined">
+        {{ SOURCE_LABELS[item.source] ?? item.source }}
+      </v-chip>
+    </template>
     <template #[`item.love`]="{ item }">
       <v-chip size="x-small" :color="item.love === 1 ? 'success' : 'error'" variant="tonal">
         {{ item.love === 1 ? "正常" : "标记" }}

@@ -5,6 +5,7 @@
 //! - `sync`    快照导出 / 导入合并
 //! - `thumbs`  缩略图维护
 
+pub mod custom;
 pub mod records;
 pub mod stats;
 pub mod sync;
@@ -69,7 +70,7 @@ type ConnectionCacheMap = std::sync::Mutex<HashMap<String, ConnectionCacheEntry>
 static CONNECTION_CACHE: std::sync::OnceLock<ConnectionCacheMap> = std::sync::OnceLock::new();
 
 type StatsCacheKey = (String, String);
-type StatsCacheMap = HashMap<StatsCacheKey, (Instant, DbStats)>;
+pub(crate) type StatsCacheMap = HashMap<StatsCacheKey, (Instant, DbStats)>;
 
 /// 统计缓存的存活秒数。刷新依赖写操作主动失效，超过这个时长也会强制重算兜底。
 pub(crate) const STATS_CACHE_TTL_SECS: u64 = 10;
@@ -77,6 +78,10 @@ pub(crate) const STATS_CACHE_TTL_SECS: u64 = 10;
 /// 统计结果短缓存。写入路径会主动失效；外部改动最多 `STATS_CACHE_TTL_SECS` 秒后可见。
 static STATS_CACHE: std::sync::OnceLock<std::sync::Mutex<StatsCacheMap>> =
     std::sync::OnceLock::new();
+
+pub(crate) fn stats_cache() -> &'static std::sync::Mutex<StatsCacheMap> {
+    STATS_CACHE.get_or_init(|| std::sync::Mutex::new(HashMap::new()))
+}
 
 /// 目录内容快照：文件名 → 文件大小（字节）。
 ///

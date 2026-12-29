@@ -119,7 +119,7 @@ export const getImageInfo = (source: Source, name: string) =>
 
 /* ════════════ database ════════════ */
 
-export const listDatabaseImages = (source: Source, limit: number, offset: number) =>
+export const listDatabaseImages = (source: Source | "custom", limit: number, offset: number) =>
   invoke<ImageRecord[]>("list_database_images", { source, limit, offset });
 
 export const listOrphanFiles = (source: Source) =>
@@ -197,6 +197,8 @@ export const onImageDownloaded = (
 
 export const onSettingsChanged = (cb: () => void): Promise<UnlistenFn> =>
   listen("settings-changed", () => cb());
+export const onCustomLibraryChanged = (cb: () => void): Promise<UnlistenFn> =>
+  listen("custom-library-changed", () => cb());
 
 export const onUpdateAvailable = (cb: (p: UpdateInfo) => void): Promise<UnlistenFn> =>
   listen<UpdateInfo>("update-available", (e) => cb(e.payload));
@@ -218,3 +220,40 @@ export const onSyncCompleted = (cb: (msg: string) => void): Promise<UnlistenFn> 
 /** 启动自动拉取失败，payload 是错误文本 */
 export const onSyncFailed = (cb: (msg: string) => void): Promise<UnlistenFn> =>
   listen<string>("sync-failed", (e) => cb(e.payload));
+
+/* ════════════ custom（收集库） ════════════ */
+
+import type {
+  CustomImportResult,
+  CustomListResult,
+  CustomPullResult,
+} from "../types";
+
+export const getCustomLibrary = (opts?: {
+  offset?: number;
+  limit?: number;
+  search?: string;
+}) =>
+  invoke<CustomListResult>("get_custom_library", {
+    offset: opts?.offset ?? null,
+    limit: opts?.limit ?? null,
+    search: opts?.search ?? null,
+  });
+
+export const resolveCustomThumbnails = (filenames: string[], dpr = 1) =>
+  invoke<ThumbnailBatch>("resolve_custom_thumbnails", { filenames, dpr });
+
+export const importCustomFiles = (paths: string[]) =>
+  invoke<CustomImportResult>("import_custom_files", { paths });
+
+export const scanCustomFolder = () =>
+  invoke<CustomImportResult>("scan_custom_folder");
+
+export const dislikeCustomFiles = (names: string[]) =>
+  invoke<number>("dislike_custom_files", { names });
+
+export const syncCustomBackupNow = () =>
+  invoke<string>("sync_custom_backup_now");
+
+export const pullCustomFromCloud = () =>
+  invoke<CustomPullResult>("pull_custom_from_cloud");

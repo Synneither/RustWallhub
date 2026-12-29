@@ -44,6 +44,46 @@ export interface AppConfig {
   oss_prefix: string; // 对象前缀，如 "rustwallhub/"
   oss_auto_upload_on_exit: boolean; // 退出时自动上传快照
   oss_auto_download_on_start: boolean; // 启动时自动拉取并合并
+  // 收集库（独立于 Wallhaven/Reddit）
+  custom_save_dir: string;
+  custom_db_path: string;
+  custom_oss_prefix: string;
+  custom_auto_backup: boolean;
+}
+
+/* ── 收集库（custom） ── */
+
+export interface CustomImage {
+  name: string;
+  path: string;
+  size: number;
+  resolution: string;
+  backed_up: boolean;
+  local_exists: boolean;
+  created_at: string;
+}
+
+export interface CustomListResult {
+  images: CustomImage[];
+  total: number;
+  unbacked: number;
+  missing_local: number;
+  db_exists: boolean;
+  save_dir: string;
+  backup_running: boolean;
+}
+
+export interface CustomImportResult {
+  imported: number;
+  skipped: number;
+  failed: number;
+}
+
+export interface CustomPullResult {
+  downloaded: number;
+  skipped_disliked: number;
+  failed: number;
+  message: string;
 }
 
 /* ── settings 模块 ── */
@@ -58,6 +98,7 @@ export interface DbStats {
 export interface StatsResponse {
   wallhaven: DbStats;
   reddit: DbStats;
+  custom: DbStats;
 }
 
 export interface DatabaseStatus {
@@ -65,6 +106,8 @@ export interface DatabaseStatus {
   reddit_exists: boolean;
   wallhaven_path: string;
   reddit_path: string;
+  custom_exists: boolean;
+  custom_path: string;
 }
 
 export interface UpdateInfo {
@@ -160,7 +203,7 @@ export interface ImageRecord {
   permalink: string | null;
   love: number; // 1=正常 0=不喜欢/已标记缺失
   created_at: string;
-  source: string; // "wallhaven" | "reddit"
+  source: string; // "wallhaven" | "reddit" | "custom"
 }
 
 export interface OrphanFile {

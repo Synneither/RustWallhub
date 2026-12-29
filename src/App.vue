@@ -9,6 +9,7 @@ import {
   bootstrap,
   dismissToast,
   ensureDatabases,
+  galleryTabRequest,
   registerGlobalListeners,
   toast,
 } from "./stores/app";
@@ -49,7 +50,8 @@ const viewComponent = computed(() => {
   }
 });
 
-function navigate(key: string) {
+function navigate(key: string, galleryTab?: string) {
+  if (galleryTab) galleryTabRequest.value = galleryTab;
   currentView.value = key as ViewKey;
 }
 
@@ -135,8 +137,7 @@ onMounted(async () => {
           v-for="item in NAV"
           :key="item.key"
           :active="currentView === item.key"
-          active-color="primary"
-          rounded="sm"
+          rounded="md"
           @click="navigate(item.key)"
         >
           <template #prepend>
@@ -234,7 +235,7 @@ onMounted(async () => {
 
 <style scoped>
 .app-nav {
-  background: var(--surface-deep) !important;
+  background: var(--surface-base) !important;
   border-right: 1px solid var(--border-subtle);
 }
 .app-nav__brand {
@@ -244,7 +245,35 @@ onMounted(async () => {
   padding: var(--space-5) var(--space-4) var(--space-4);
 }
 .app-nav__list {
-  padding: 0 var(--space-2);
+  padding: 0 var(--space-3);
+  background: transparent !important;
+}
+.app-nav__list :deep(.v-list-item) {
+  margin-bottom: 2px;
+  color: var(--text-secondary);
+}
+.app-nav__list :deep(.v-list-item__prepend > .v-icon) {
+  color: var(--text-tertiary);
+}
+/* 关闭 Vuetify 自带 overlay/underlay，避免与下面的背景色叠出双层蓝 */
+.app-nav__list :deep(.v-list-item__overlay),
+.app-nav__list :deep(.v-list-item__underlay) {
+  display: none !important;
+}
+.app-nav__list :deep(.v-list-item:hover) {
+  color: var(--text-primary);
+  background: color-mix(in srgb, var(--surface-hover) 65%, transparent) !important;
+}
+.app-nav__list :deep(.v-list-item--active) {
+  color: var(--accent-primary);
+  background: color-mix(in srgb, var(--accent-primary) 11%, transparent) !important;
+}
+.app-nav__list :deep(.v-list-item--active .v-icon) {
+  color: var(--accent-primary);
+}
+.app-nav__brand .text-heading {
+  font-weight: 600;
+  letter-spacing: -0.01em;
 }
 .app-nav__dot {
   width: 6px;
@@ -256,6 +285,7 @@ onMounted(async () => {
   align-items: center;
   padding: var(--space-3) var(--space-4);
   border-top: 1px solid var(--border-subtle);
+  background: var(--surface-base);
 }
 .app-nav__busy {
   display: flex;
